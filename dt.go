@@ -1,4 +1,5 @@
-// Package dt provides ergonomic datetime parsing and formatting for Go.
+// Package dt parses datetimes from real-world inputs, detecting the format
+// for you, and formats them as strings.
 //
 // The canonical API is small:
 //
@@ -14,8 +15,8 @@
 // ISO(), Unix(), and Custom(pattern). Options (Option interface) configure
 // DateOnly, TimeOnly, timezone conversion, and output format.
 //
-// go.mod targets go 1.21 intentionally: this library is published and the
-// Goby library family keeps broad compatibility.
+// go.mod targets go 1.21 intentionally, to keep the bold-minds library
+// family broadly compatible.
 package dt
 
 import (
@@ -390,8 +391,8 @@ func parseUnixTimestamp(timestamp int64) time.Time {
 // NaN and ±Inf are rejected explicitly. Every comparison with NaN is false,
 // so without this guard a NaN input would fall through the range checks into
 // int64(NaN) — which is implementation-defined, typically MinInt64 on amd64,
-// producing a wildly wrong "valid-looking" time.Time. Memory note from the
-// Goby review: NaN handling is a standing review checkpoint for this family.
+// producing a wildly wrong "valid-looking" time.Time. NaN handling is a
+// standing review checkpoint for the bold-minds library family.
 func parseUnixFloat(v float64) time.Time {
 	if math.IsNaN(v) || math.IsInf(v, 0) {
 		return time.Time{}

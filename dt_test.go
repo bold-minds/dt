@@ -157,7 +157,7 @@ func TestOption_TimeOnly(t *testing.T) {
 }
 
 func TestOption_DateOnlyPlusTimeOnly_IsEmpty(t *testing.T) {
-	// BUG-10: mutually exclusive, must return empty string when both set.
+	// Regression (v0.1.0 bug 10): mutually exclusive, must return empty string when both set.
 	got := dt.New(refISO, dt.DateOnly(), dt.TimeOnly())
 	if got != "" {
 		t.Errorf("DateOnly+TimeOnly = %q, want empty (mutually exclusive)", got)
@@ -184,7 +184,7 @@ func TestOption_ToTimezone_Conversion(t *testing.T) {
 }
 
 func TestOption_ToTimezone_NilIsNoOp(t *testing.T) {
-	// BUG-13: nil location must not panic and must be equivalent to no option.
+	// Regression (v0.1.0 bug 13): nil location must not panic and must be equivalent to no option.
 	got := dt.New(refISO, dt.ToTimezone(nil))
 	if got != "2023-01-15T12:00:00Z" {
 		t.Errorf("ToTimezone(nil) = %q, want %q", got, "2023-01-15T12:00:00Z")
@@ -192,7 +192,7 @@ func TestOption_ToTimezone_NilIsNoOp(t *testing.T) {
 }
 
 func TestOption_DateOnly_TimezoneDoesNotRollDate(t *testing.T) {
-	// BUG-2: v0.1.0 zeroed the clock in the local zone, then formatted via
+	// Regression (v0.1.0 bug 2): v0.1.0 zeroed the clock in the local zone, then formatted via
 	// UTC, rolling the date across a DST or offset boundary. Kiritimati is
 	// +14:00 — at 06:00Z on Jan 1 the local date is 20:00 on Jan 1, and the
 	// DateOnly output must be 2023-01-01 (not the old-bug value 2022-12-31).
@@ -214,7 +214,7 @@ func TestOption_FormatAs_Unix(t *testing.T) {
 }
 
 func TestOption_FormatAs_ISOPreservesOffset(t *testing.T) {
-	// BUG-24: ISO() must use time.RFC3339 and preserve the offset, not force
+	// Regression (v0.1.0 bug 24): ISO() must use time.RFC3339 and preserve the offset, not force
 	// UTC with a literal "Z".
 	got := dt.New("2023-01-15T12:00:00-05:00", dt.FormatAs(dt.ISO()))
 	if got != "2023-01-15T12:00:00-05:00" {
@@ -223,7 +223,7 @@ func TestOption_FormatAs_ISOPreservesOffset(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
-// Custom pattern tokenizer — BUG-1 regression battery
+// Custom pattern tokenizer — regression battery for v0.1.0 bug 1
 // ---------------------------------------------------------------------------
 
 func TestCustomPattern_LiteralWordsPreserved(t *testing.T) {
@@ -288,9 +288,9 @@ func TestCustomPattern_AllLiteral(t *testing.T) {
 
 func TestCustomPattern_OrdinalDay(t *testing.T) {
 	tests := []struct {
-		pattern  string
-		input    string
-		want     string
+		pattern string
+		input   string
+		want    string
 	}{
 		{"MMM DDD, YYYY", "2023-01-01", "Jan 1st, 2023"},
 		{"YYYY-MM-DDD", "2023-01-02", "2023-01-2nd"},
@@ -350,7 +350,7 @@ func TestParse_OrdinalInputs(t *testing.T) {
 // ---------------------------------------------------------------------------
 
 func TestParityStringVsInt64(t *testing.T) {
-	// BUG-4: v0.1.0 rejected 9-digit numeric strings while accepting them as
+	// Regression (v0.1.0 bug 4): v0.1.0 rejected 9-digit numeric strings while accepting them as
 	// int64. The two paths must agree.
 	tests := []struct {
 		name string
@@ -373,7 +373,7 @@ func TestParityStringVsInt64(t *testing.T) {
 }
 
 func TestAllIntegerWidths(t *testing.T) {
-	// BUG-9: v0.1.0 default branch silently dropped uint/int32/etc.
+	// Regression (v0.1.0 bug 9): v0.1.0 default branch silently dropped uint/int32/etc.
 	const want = "2000-01-01T00:00:00Z"
 	sec := int64(946684800) // 2000-01-01T00:00:00Z
 	cases := []struct {
@@ -425,7 +425,7 @@ func TestFloatNaNAndInfRejected(t *testing.T) {
 }
 
 func TestFloatSubSecondPrecision(t *testing.T) {
-	// BUG-7: v0.1.0 did int64(v), discarding the fractional second.
+	// Regression (v0.1.0 bug 7): v0.1.0 did int64(v), discarding the fractional second.
 	got := dt.Parse(float64(1673784000.999))
 	// Allow a few nanoseconds of float slack but assert millisecond precision.
 	wantMs := int64(1673784000999)
@@ -439,7 +439,7 @@ func TestFloatSubSecondPrecision(t *testing.T) {
 // ---------------------------------------------------------------------------
 
 func TestParse_RFC3339Nano(t *testing.T) {
-	// BUG-3: v0.1.0 rejected inputs > 30 chars and had no nanosecond layout.
+	// Regression (v0.1.0 bug 3): v0.1.0 rejected inputs > 30 chars and had no nanosecond layout.
 	input := "2023-01-02T15:04:05.123456789-07:00"
 	got := dt.Parse(input)
 	if got.IsZero() {
@@ -459,7 +459,7 @@ func TestParse_RFC3339Nano(t *testing.T) {
 // ---------------------------------------------------------------------------
 
 func TestLegacyParseDatetime_RangeAligned(t *testing.T) {
-	// BUG-6: v0.1.0 ParseDatetime accepted up to 14 digits while
+	// Regression (v0.1.0 bug 6): v0.1.0 ParseDatetime accepted up to 14 digits while
 	// parseUnixTimestamp capped at 13. They must agree now.
 	if _, err := dt.ParseDatetime(int64(99999999999999), "unix", ""); err == nil {
 		t.Error("ParseDatetime(14-digit int64) = nil, want range error")
@@ -470,7 +470,7 @@ func TestLegacyParseDatetime_RangeAligned(t *testing.T) {
 }
 
 func TestLegacyFormatDatetime_UnknownFormatTreatedAsGoLayout(t *testing.T) {
-	// BUG-5: v0.1.0 silently returned Unix millis for unknown format codes.
+	// Regression (v0.1.0 bug 5): v0.1.0 silently returned Unix millis for unknown format codes.
 	// Now, if the format contains no dt pattern tokens, it is treated as a
 	// raw Go time layout.
 	got, err := dt.FormatDatetime(1673784000000, "2006-01-02", "")
@@ -537,7 +537,7 @@ func TestLegacyDetectDatetimeFormat(t *testing.T) {
 }
 
 func TestLegacyIsValidDatetimeFormat(t *testing.T) {
-	// BUG-8: v0.1.0 returned true for everything except literal "invalid".
+	// Regression (v0.1.0 bug 8): v0.1.0 returned true for everything except literal "invalid".
 	tests := []struct {
 		format string
 		want   bool
