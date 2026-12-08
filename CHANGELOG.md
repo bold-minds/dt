@@ -7,9 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.1] — 2026-12-08
+
+No change to the exported API or its behavior.
+
+### Changed
+- README rewritten around the current API (`New`, `Parse`, `ParseAny`, `Format`, `Option`); the v0.1.0 names are listed under "Deprecated (v0.1.0)".
+- CI: the shared bold-minds workflow. Tests run on Linux, macOS and Windows with Go 1.21 (the `go.mod` floor) and the latest stable Go, with the race detector on Linux, an 80% coverage floor, golangci-lint v2, govulncheck and CodeQL. Actions are pinned to commit SHAs.
+- Shared `.golangci.yml`, `dependabot.yml` and `scripts/validate.sh`.
+- Regression-test comments say "Regression (v0.1.0 bug n)" instead of `BUG-n:`; `dt_test.go` is gofmt-clean.
+
+### Fixed
+- README: the Unix-seconds example printed a different time than it claimed; it now uses `1768473000` (2026-01-15T10:30:00Z).
+- README: `ISO()` is RFC 3339 with the time's own offset (`2006-01-02T15:04:05Z07:00`), not a fixed `Z`.
+- README: every `Custom` token is listed (`YY`, `MMMM`, `MMM`, `M`, `D`, `H`, `h`, `m`, `s`, `.SSS` and `SSS` were missing).
+- README: `15:04` (no seconds) was listed as a supported input layout; it is not accepted.
+- README: the Go version note now matches CI.
+
+### Removed
+- GitHub admin setup script and checklist (`scripts/github-oss-setup.sh`, `.github/oss_setup.md`).
+
 ## [0.2.0] — 2026-04-05
 
-Canonical API layer over the inherited goby surface, plus two rounds of
+Canonical API layer over the inherited v0.1.0 surface, plus two rounds of
 code review. Every v0.1.0 entry point continues to work — the new names
 are the preferred entry points and the old names are kept as thin
 wrappers in `legacy.go`.
@@ -35,7 +55,7 @@ wrappers in `legacy.go`.
 - Unreachable layout dead code in the parser.
 - Various package-doc and comment corrections.
 
-## [0.1.0] — Initial release
+## [0.1.0] — 2026-04-05
 
 ### Added
 - `NewDatetime(value any, opts ...DatetimeOption) string` — parse-and-format pipeline accepting `time.Time`, Unix timestamp (int/int64/float64), or a datetime string with auto-detected format.

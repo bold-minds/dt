@@ -1,147 +1,188 @@
 # dt
 
+Datetime parsing and formatting for real-world inputs: it detects the format, accepts `any`, and returns a string.
+
+[![tests](https://github.com/bold-minds/dt/actions/workflows/test.yaml/badge.svg?branch=main)](https://github.com/bold-minds/dt/actions/workflows/test.yaml)
 [![Go Reference](https://pkg.go.dev/badge/github.com/bold-minds/dt.svg)](https://pkg.go.dev/github.com/bold-minds/dt)
-[![Build](https://img.shields.io/github/actions/workflow/status/bold-minds/dt/test.yaml?branch=main&label=tests)](https://github.com/bold-minds/dt/actions/workflows/test.yaml)
-[![Go Version](https://img.shields.io/github/go-mod/go-version/bold-minds/dt)](go.mod)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-**Datetime parsing and formatting for real-world inputs — auto-detect the format, accept `any`, output a string.**
+## Why
 
-Go's `time` package requires you to know the layout before parsing. That's fine for structured code, but it's friction when you're processing ingested data: user input, API payloads, log lines, config values. `dt` auto-detects the format and accepts `time.Time`, Unix timestamps, or strings interchangeably.
+Go's `time.Parse` needs the layout before it can parse. Ingested data (user input, API payloads, log lines, config values) arrives in whatever format the sender chose. `dt` tries a fixed list of common layouts, also accepts `time.Time` and Unix timestamps, and returns an empty string, a zero `time.Time` or an error instead of panicking. It uses only the standard library.
 
-```go
-// Parse whatever the caller passes, format as ISO 8601
-s := dt.NewDatetime("Jan 2, 2026")                    // "2026-01-02T00:00:00Z"
-s  = dt.NewDatetime(int64(1735776000))                // "2025-01-02T00:00:00Z"
-s  = dt.NewDatetime(time.Now(), dt.FormatAs(dt.Unix())) // Unix millis string
-
-// Convert to time.Time when you need a real value
-t := dt.ToDatetime("2026-01-15T10:30:00Z")
-```
-
-## ✨ Why dt?
-
-- 🎯 **Accepts `any`** — `time.Time`, `int64`, `int`, `float64`, or `string`. No "first convert to..." step.
-- 🔎 **Format auto-detection** — drop in user input, get a parsed result. Handles ISO 8601, Unix timestamps, US/European dates, natural-language month names, ordinal days.
-- 🛡️ **Never panics** — malformed input returns a zero `time.Time`, not a crash.
-- 🔒 **Parser resilience** — length-gated heuristic filter avoids quadratic behavior on non-datetime input. Unix timestamp range validation rejects implausible values.
-- 🪶 **Zero dependencies** — pure Go stdlib (`fmt`, `regexp`, `strconv`, `strings`, `time`).
-- 🌍 **Timezone and format options** — convert to a target timezone, strip date or time components, choose between ISO / Unix / custom output patterns.
-
-## 📦 Installation
+## Install
 
 ```bash
 go get github.com/bold-minds/dt
 ```
 
-Requires Go 1.21 or later.
+Requires Go 1.21 or later. CI tests Go 1.21 (the `go` line in `go.mod`) and the latest stable Go.
 
-> **Go version support.** `dt` intentionally targets Go 1.21 as its floor so
-> the Goby library family maintains broad source compatibility. Go 1.21 is
-> past upstream security support — the floor is a minimum-supported
-> source-compatibility commitment, not the toolchain used to build the tests.
-> CI runs the test suite (with `-race`) on the latest Go. The floor will be
-> bumped when a specific feature requires it.
-
-## 🎯 Quick Start
+## Quick start
 
 ```go
 package main
 
 import (
-    "fmt"
-    "time"
+	"fmt"
+	"time"
 
-    "github.com/bold-minds/dt"
+	"github.com/bold-minds/dt"
 )
 
 func main() {
-    // ISO in, ISO out (default)
-    fmt.Println(dt.NewDatetime("2026-01-15T10:30:00Z"))
+	// RFC 3339 in, RFC 3339 out (the default)
+	fmt.Println(dt.New("2026-01-15T10:30:00Z"))
 
-    // Natural-language in, ISO out
-    fmt.Println(dt.NewDatetime("Jan 15, 2026"))
+	// Month name in, RFC 3339 out
+	fmt.Println(dt.New("Jan 15, 2026"))
 
-    // Unix seconds in, ISO out
-    fmt.Println(dt.NewDatetime(int64(1736938200)))
+	// Unix seconds in
+	fmt.Println(dt.New(int64(1768473000)))
 
-    // ISO in, Unix millis out
-    fmt.Println(dt.NewDatetime("2026-01-15T10:30:00Z", dt.FormatAs(dt.Unix())))
+	// Unix milliseconds out
+	fmt.Println(dt.New("2026-01-15T10:30:00Z", dt.FormatAs(dt.Unix())))
 
-    // ISO in, custom format out
-    fmt.Println(dt.NewDatetime("2026-01-15T10:30:00Z", dt.FormatAs(dt.Custom("YYYY-MM-DD"))))
+	// Custom pattern out
+	fmt.Println(dt.New("2026-01-15T10:30:00Z", dt.FormatAs(dt.Custom("YYYY-MM-DD"))))
 
-    // With timezone conversion
-    la, _ := time.LoadLocation("America/Los_Angeles")
-    fmt.Println(dt.NewDatetime("2026-01-15T18:30:00Z", dt.ToTimezone(la)))
+	// Convert to another time zone
+	la, _ := time.LoadLocation("America/Los_Angeles")
+	fmt.Println(dt.New("2026-01-15T18:30:00Z", dt.ToTimezone(la)))
 
-    // Strip the time component
-    fmt.Println(dt.NewDatetime("2026-01-15T10:30:00Z", dt.DateOnly()))
+	// Drop the time of day
+	fmt.Println(dt.New("2026-01-15T10:30:00Z", dt.DateOnly()))
 
-    // Ordinal day in custom output: "Jan 15th, 2026"
-    fmt.Println(dt.NewDatetime("2026-01-15T00:00:00Z",
-        dt.FormatAs(dt.Custom("MMM DDD, YYYY"))))
+	// Ordinal day
+	fmt.Println(dt.New("2026-01-15T00:00:00Z", dt.FormatAs(dt.Custom("MMM DDD, YYYY"))))
+
+	// Parse to time.Time (zero on failure)
+	t := dt.Parse("01/15/2026")
+	fmt.Println(t.Format(time.RFC1123))
+
+	// Parse with an error that says why it failed
+	if _, err := dt.ParseAny("not a date"); err != nil {
+		fmt.Println(err)
+	}
 }
 ```
 
-## 📚 API
+Output:
 
-### Core
+```
+2026-01-15T10:30:00Z
+2026-01-15T00:00:00Z
+2026-01-15T10:30:00Z
+1768473000000
+2026-01-15
+2026-01-15T10:30:00-08:00
+2026-01-15
+Jan 15th, 2026
+Thu, 15 Jan 2026 00:00:00 UTC
+dt: cannot parse "not a date" as datetime
+```
 
-| Function | Purpose |
+## API
+
+### Parse and format
+
+| Function | What it does |
 |---|---|
-| `NewDatetime(value any, opts ...DatetimeOption) string` | Parse-and-format pipeline. Returns `""` on failure. |
-| `ToDatetime(value string) time.Time` | Parse to `time.Time`. Returns zero time on failure. |
-| `ParseDatetime(value any, expectedFormat, customPattern string) (*DatetimeParseResult, error)` | Parse with format metadata. |
-| `DetectDatetimeFormat(input string) string` | Heuristic format detection. |
-| `FormatDatetime(unixMillis int64, format, customPattern string) (string, error)` | Format a Unix milliseconds value. |
-| `IsValidDatetimeFormat(format string) bool` | Format name validation. |
-| `ParseTimeString(s string) (time.Time, error)` | Thin wrapper around `ToDatetime` returning an explicit error. |
+| `New(value any, opts ...Option) string` | Parses `value` and formats it. Returns `""` if `value` cannot be parsed, its type is not supported, or `DateOnly` and `TimeOnly` are both given. |
+| `Parse(value any) time.Time` | Parses `value`. Returns the zero `time.Time` on any failure. |
+| `ParseAny(value any) (time.Time, error)` | Parses `value`. The error says what went wrong: `nil` input, an unparseable string, an unsupported type, a number outside the timestamp range, or a zero `time.Time`. |
+
+Accepted values: `time.Time`; every `int` and `uint` width and `float32`/`float64` as Unix timestamps (below 10,000,000,000 they are seconds, from there up to 9,999,999,999,999 milliseconds; floats keep fractional seconds; numeric input comes back in UTC); and strings in the layouts listed under [Supported input layouts](#supported-input-layouts).
 
 ### Output formats
 
+`Format` is an interface with unexported methods; build one with these constructors and pass it to `FormatAs`.
+
 | Constructor | Produces |
 |---|---|
-| `ISO()` | `2006-01-02T15:04:05Z` |
-| `Unix()` | Unix milliseconds as a string |
-| `Custom(pattern)` | Custom pattern — `YYYY`, `MM`, `DD`, `DDD` (ordinal day), `HH`, `hh`, `mm`, `ss` |
+| `ISO() Format` | RFC 3339 (`2006-01-02T15:04:05Z07:00`), keeping the time's own offset. The default output. |
+| `Unix() Format` | Unix milliseconds as a decimal string. |
+| `Custom(pattern string) Format` | The pattern with the tokens below replaced; every other character is copied as is. |
+
+`Custom` tokens, shown for 2026-03-05 14:07:09.123:
+
+| Token | Output | Token | Output |
+|---|---|---|---|
+| `YYYY` | `2026` | `YY` | `26` |
+| `MMMM` | `March` | `MMM` | `Mar` |
+| `MM` | `03` | `M` | `3` |
+| `DDD` | `5th` | `DD` | `05` |
+| `D` | `5` | `HH` | `14` |
+| `H` | `14` (Go has no unpadded 24-hour form) | `hh` | `02` |
+| `h` | `2` | `mm` | `07` |
+| `m` | `7` | `ss` | `09` |
+| `s` | `9` | `.SSS` | `.123` |
+| `SSS` | `123` | | |
+
+Letter tokens match only when no other letter touches them, so `"Month: MM"` gives `Month: 03`.
 
 ### Options
 
+`Option` is an interface with unexported methods; build one with these constructors.
+
 | Option | Effect |
 |---|---|
-| `DateOnly()` | Zero out time components |
-| `TimeOnly()` | Zero out date components |
-| `ToTimezone(tz *time.Location)` | Convert to target timezone before formatting |
-| `FormatAs(format DatetimeFormat)` | Override the default ISO output format |
+| `DateOnly() Option` | Zeroes the time of day, in the input's own zone; default output becomes `2006-01-02`. |
+| `TimeOnly() Option` | Zeroes the date; default output becomes `15:04:05`. |
+| `ToTimezone(tz *time.Location) Option` | Converts to `tz` before formatting. `nil` does nothing. |
+| `FormatAs(format Format) Option` | Sets the output format. |
 
-## 🧭 Supported input layouts
+### Deprecated (v0.1.0)
 
-`dt` attempts these layouts in order when parsing a string (first match wins):
+The v0.1.0 names still work, in `legacy.go`, for source compatibility. New code should use the names above.
 
-- **ISO 8601:** `2006-01-02T15:04:05Z`, `...00.000Z`, `...-07:00`, `...+07:00`
-- **Date-only:** `2006-01-02`
-- **Time-only:** `15:04:05`, `15:04`
-- **Slash/dot/dash dates:** `01/02/2006`, `1/2/2006`, `02/01/2006`, `2/1/2006`, `02.01.2006`, `2.1.2006`, `01-02-2006`, `1-2-2006`
-- **Date-with-time:** `01/02/2006 15:04:05`, `02.01.2006 15:04:05`, `2006-01-02 15:04:05`
+| v0.1.0 name | Use instead |
+|---|---|
+| `NewDatetime(value any, opts ...Option) string` | `New` |
+| `ToDatetime(value string) time.Time` | `Parse` |
+| `ParseDatetime(value any, expectedFormat string, customPattern string) (*ParseResult, error)` | `ParseAny` |
+| `ParseTimeString(s string) (time.Time, error)` | `ParseAny` |
+| `FormatDatetime(unixMillis int64, format string, customPattern string) (string, error)` | `New` with `FormatAs` |
+| `DetectDatetimeFormat(input string) string` | nothing; the label has no use in the current API |
+| `IsValidDatetimeFormat(format string) bool` | nothing |
+| `type DatetimeFormat = Format` | `Format` |
+| `type DatetimeOption = Option` | `Option` |
+| `type DatetimeParseResult = ParseResult` | `ParseResult` |
+
+Used only by those functions:
+
+- `type ParseResult struct { UnixMillis int64; Format string; Pattern string }`, the result of `ParseDatetime`.
+- The format labels `FormatUnix` (`"unix"`), `FormatISO` (`"iso"`), `FormatISOTZ` (`"iso-tz"`), `FormatDate` (`"date"`) and `FormatCustom` (`"custom"`).
+
+## Supported input layouts
+
+Strings are trimmed, ordinal suffixes (`1st`, `2nd`, `3rd`, `4th`, ...) are removed, and then these layouts are tried in order; the first match wins:
+
+- **RFC 3339:** `2006-01-02T15:04:05Z07:00`, with or without fractional seconds
+- **Date only:** `2006-01-02`
+- **Time only:** `15:04:05`
+- **Numeric dates:** `01/02/2006`, `1/2/2006`, `02/01/2006`, `2/1/2006`, `02.01.2006`, `2.1.2006`, `01-02-2006`, `1-2-2006`
+- **Date and time:** `01/02/2006 15:04:05`, `02.01.2006 15:04:05`, `2006-01-02 15:04:05`
 - **Month names:** `Jan 2 2006`, `Jan 2, 2006`, `January 2 2006`, `January 2, 2006`, `2 Jan 2006`, `2 January 2006`
-- **Short year:** `Jan 2 06`, `Jan 2, 06`, `1/2/06`, `01/02/06`, `2/1/06`, `02/01/06`
-- **Unix timestamps** (numeric strings): 10-digit seconds, 13-digit milliseconds
-- **Ordinal days** (`1st`, `2nd`, `3rd`, ...) are stripped before parsing, allowing inputs like `Jan 4th 25`.
+- **Two-digit years:** `Jan 2 06`, `Jan 2, 06`, `1/2/06`, `01/02/06`, `2/1/06`, `02/01/06`
 
-## 🔗 Related bold-minds libraries
+A string of up to 13 digits is read as a Unix timestamp, with the same seconds/milliseconds rule as numbers. Strings longer than 64 characters, and non-numeric strings shorter than 6, are rejected without trying any layout.
 
-- [`bold-minds/to`](https://github.com/bold-minds/to) — safe type conversion. Useful when feeding API input through `dt`.
-- [`bold-minds/txt`](https://github.com/bold-minds/txt) — string formatting and manipulation. Pair with `dt.NewDatetime` when composing log or message strings.
-- [`bold-minds/dig`](https://github.com/bold-minds/dig) — nested data navigation. Extract a timestamp field from a deep JSON blob, then pass it to `dt.NewDatetime`.
+## Non-goals and limitations
 
-## 🚫 Non-goals
+- **English month names only.**
+- **No relative times** such as "yesterday" or "2 hours ago".
+- **No calendar arithmetic.** Use the `time` package.
+- **No ambiguity resolution.** Month-first comes before day-first in the list, so `03/04/2023` is March 4th. If your input is day-first, parse it with `time.Parse` and an explicit layout.
+- **`HH:MM` without seconds is not accepted.** Add `:00` or use `time.Parse`.
+- **No bundled time zone data.** `ToTimezone` takes a `*time.Location` you load with `time.LoadLocation`.
 
-- **No locale support.** Month names are English-only. Non-English month names will not parse.
-- **No relative-time parsing.** "yesterday", "2 hours ago", "next Friday" are not supported. Use a dedicated library.
-- **No calendar arithmetic.** "Add 30 days", "start of week", etc. belong in Go's `time` package or a calendar library.
-- **No ambiguity resolution.** If a date is ambiguous between US and European (`01/02/2006`), `dt` picks the first match. If your application is locale-sensitive, parse with an explicit layout via `time.Parse` and skip `dt`.
-- **No timezone database bundling.** `ToTimezone` relies on the caller providing a `*time.Location` from `time.LoadLocation`.
+## Related bold-minds packages
 
-## 📄 License
+- [`bold-minds/to`](https://github.com/bold-minds/to): safe type conversion.
+- [`bold-minds/txt`](https://github.com/bold-minds/txt): string formatting and manipulation.
+- [`bold-minds/dig`](https://github.com/bold-minds/dig): nested data navigation, for pulling a timestamp out of decoded JSON.
 
-MIT — see [LICENSE](LICENSE).
+## License
+
+MIT, see [LICENSE](LICENSE).
