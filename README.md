@@ -3,6 +3,7 @@
 Datetime parsing and formatting for real-world inputs: it detects the format, accepts `any`, and returns a string.
 
 [![tests](https://github.com/bold-minds/dt/actions/workflows/test.yaml/badge.svg?branch=main)](https://github.com/bold-minds/dt/actions/workflows/test.yaml)
+[![coverage](https://img.shields.io/endpoint?url=https://gist.githubusercontent.com/clairevnext/b167e70d09b630dcf54254ba2628f76e/raw/coverage.json)](https://github.com/bold-minds/dt/actions/workflows/test.yaml)
 [![Go Reference](https://pkg.go.dev/badge/github.com/bold-minds/dt.svg)](https://pkg.go.dev/github.com/bold-minds/dt)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
